@@ -1,0 +1,67 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - contextcheck
+    - depguard
+    - errcheck
+    - errorlint
+    - gosec
+    - govet
+    - ineffassign
+    - nilerr
+    - nolintlint
+    - revive
+    - staticcheck
+    - unused
+  settings:
+    depguard:
+      rules:
+        domain:
+          list-mode: strict
+          files: ["**/internal/domain/**"]
+          allow:
+            - $gostd
+            - example.com/backend-standard/reference/internal/domain$
+            - example.com/backend-standard/reference/internal/domain/
+          deny:
+            - pkg: database/sql
+              desc: Database access belongs in the repository adapter.
+            - pkg: net/http
+              desc: HTTP belongs in a transport or client adapter.
+            - pkg: net/rpc
+              desc: RPC belongs in a transport or client adapter.
+            - pkg: net$
+              desc: Network access belongs in an adapter.
+        service:
+          list-mode: strict
+          files: ["**/internal/service/**"]
+          allow:
+            - $gostd
+            - example.com/backend-standard/reference/internal/domain$
+            - example.com/backend-standard/reference/internal/domain/
+            - example.com/backend-standard/reference/internal/service$
+            - example.com/backend-standard/reference/internal/service/
+          deny:
+            - pkg: database/sql
+              desc: Database access belongs in the repository adapter.
+            - pkg: net/http
+              desc: HTTP belongs in a transport or client adapter.
+            - pkg: net/rpc
+              desc: RPC belongs in a transport or client adapter.
+            - pkg: net$
+              desc: Network access belongs in an adapter.
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - example.com/backend-standard/reference

@@ -1,0 +1,71 @@
+application:
+  name: ordering-service
+  environment: development
+  role: api
+
+http:
+  address: ':8080'
+  read_header_timeout: 5s
+  request_timeout: 10s
+  idle_timeout: 60s
+  max_request_bytes: 1048576
+
+database:
+  enabled: true
+  url_environment_variable: DATABASE_URL
+  max_open_connections: 20
+  max_idle_connections: 10
+  connect_timeout: 5s
+  statement_timeout: 3s
+  lock_timeout: 1s
+
+messaging:
+  enabled: false
+  brokers: []
+  producer:
+    acks: all
+    idempotent: true
+    delivery_timeout: 10s
+  consumer:
+    max_in_flight: 16
+    processing_timeout: 15s
+  retry:
+    max_attempts: 5
+    max_elapsed: 30s
+    initial_backoff: 250ms
+    max_backoff: 5s
+
+observability:
+  logging:
+    format: json
+    level: info
+  tracing:
+    enabled: true
+    endpoint_environment_variable: OTEL_EXPORTER_OTLP_ENDPOINT
+  metrics:
+    enabled: true
+    runtime: true
+    process: true
+    export_interval: 15s
+  profiling:
+    pprof:
+      enabled: true
+      address: '127.0.0.1:6060'
+    pyroscope:
+      enabled: false
+      endpoint_environment_variable: PYROSCOPE_ENDPOINT
+      profiles: [cpu, alloc_space, inuse_space, goroutines]
+
+lifecycle:
+  startup_timeout: 30s
+  shutdown:
+    timeout: 60s
+    drain_timeout: 40s
+    cleanup_timeout: 15s
+    telemetry_flush_timeout: 5s
+
+documentation:
+  swagger:
+    enabled: true
+    path: /docs
+    require_authentication: true

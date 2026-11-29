@@ -1,0 +1,28 @@
+# Reference values for the service chart. Keep the private listener out of ingress.
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: '1'
+    memory: 512Mi
+env:
+  - name: GOMEMLIMIT
+    value: 400MiB
+terminationGracePeriodSeconds: 75
+startupProbe:
+  httpGet:
+    path: /health/live
+    port: 8080
+  periodSeconds: 2
+  failureThreshold: 20
+readinessProbe:
+  httpGet:
+    path: /health/ready
+    port: 8080
+  periodSeconds: 5
+livenessProbe:
+  httpGet:
+    path: /health/live
+    port: 8080
+  periodSeconds: 10

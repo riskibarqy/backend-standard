@@ -1,0 +1,230 @@
+openapi: 3.1.0
+info:
+  title: Ordering API
+  version: 1.0.0
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/orders:
+    post:
+      operationId: createOrderV1
+      summary: Create an order
+      description: Requires the orders:create permission in the authenticated tenant.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: >-
+            Scoped to the tenant, principal, and this operation. Reusing the
+            key with the same normalized input within 24 hours returns the
+            original result. Different input with an active key returns 409.
+            Send the same key again after a retryable or uncertain outcome
+            within that window. An expired key may be treated as a new request.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9._~-]{1,128}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+            example:
+              sku: WIDGET-1
+              quantity: 2
+      responses:
+        '201':
+          description: Order created or the original successful response replayed.
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+              example: /api/v1/orders/83f6cbea-6633-4353-87f4-2b8ba3584086
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                order_id: 83f6cbea-6633-4353-87f4-2b8ba3584086
+                sku: WIDGET-1
+                quantity: 2
+                status: accepted
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: The idempotency key has been used with different input.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: https://api.example.com/problems/idempotency-key-conflict
+                title: Idempotency key conflict
+                status: 409
+                code: IDEMPOTENCY_KEY_CONFLICT
+        '422':
+          description: The requested order violates a business rule.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          $ref: '#/components/responses/TemporarilyUnavailable'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /api/v1/orders/{order_id}:
+    parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getOrderV1
+      summary: Get an order
+      description: Requires the orders:read permission in the authenticated tenant.
+      responses:
+        '200':
+          description: Order in the authenticated tenant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No visible order with this identifier.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          $ref: '#/components/responses/TemporarilyUnavailable'
+        default:
+          $ref: '#/components/responses/Unexpected'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    SKU:
+      type: string
+      pattern: '^[A-Z0-9_-]{1,64}$'
+    Quantity:
+      type: integer
+      minimum: 1
+      maximum: 100
+    CreateOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [sku, quantity]
+      properties:
+        sku:
+          $ref: '#/components/schemas/SKU'
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+    Order:
+      type: object
+      required: [order_id, sku, quantity, status]
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        sku:
+          $ref: '#/components/schemas/SKU'
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+        status:
+          type: string
+          enum: [accepted]
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        code:
+          type: string
+          pattern: '^[A-Z][A-Z0-9_]*$'
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        trace_id:
+          type: string
+          pattern: '^[0-9a-f]{32}$'
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field:
+                type: string
+              code:
+                type: string
+  responses:
+    InvalidRequest:
+      description: Invalid request shape or metadata.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthenticated:
+      description: Authentication is required.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The authenticated principal lacks permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TemporarilyUnavailable:
+      description: Service temporarily unavailable. Retriable mutations use the original key.
+      headers:
+        Retry-After:
+          description: Suggested seconds to wait, when the server can estimate a delay.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unexpected:
+      description: Unexpected service error.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
